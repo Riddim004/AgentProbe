@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="680" viewBox="0 0 1240 680" role="img"
+     aria-labelledby="title desc">
+    <title id="title">AgentProbe architecture</title>
+    <desc id="desc">Browser connects to Spring Boot. AgentRuntime checkpoints to MySQL and uses a Redis lease.
+        Tools validate SQL and run DDL only in a disposable sandbox. The eval harness creates runs and calls an
+        LLM judge.</desc>
+    <defs>
+        <style>
+            .bg { fill: #080b10; }
+            .title { fill: #e6edf5; font: 650 24px "Segoe UI", system-ui, sans-serif; }
+            .subtitle { fill: #8b9bb0; font: 13px "Segoe UI", system-ui, sans-serif; }
+            .panel { fill: #0c1118; stroke: #2a3a4d; stroke-width: 1.5; }
+            .box { fill: #101720; stroke: #26374a; stroke-width: 1.4; }
+            .box-accent { fill: #10201f; stroke: #2f6f68; stroke-width: 1.5; }
+            .box-store { fill: #111827; stroke: #334155; stroke-width: 1.4; }
+            .box-llm { fill: #171326; stroke: #574a80; stroke-width: 1.4; }
+            .h { fill: #e6edf5; font: 600 14px "Segoe UI", system-ui, sans-serif; }
+            .t { fill: #aebccd; font: 12px "Segoe UI", system-ui, sans-serif; }
+            .m { fill: #7f91a8; font: 11px "Consolas", monospace; }
+            .accent { fill: #4fd1c5; }
+            .label { fill: #7f91a8; font: 10.5px "Segoe UI", system-ui, sans-serif; }
+            .edge { fill: none; stroke: #3d556d; stroke-width: 1.6; marker-end: url(#arrow); }
+            .edge-accent { fill: none; stroke: #3f8f86; stroke-width: 1.7; marker-end: url(#arrow-accent); }
+            .edge-dash { fill: none; stroke: #6b5f92; stroke-width: 1.5; stroke-dasharray: 6 5; marker-end: url(#arrow-llm); }
+            .edge-amber { fill: none; stroke: #8a6b3f; stroke-width: 1.6; marker-end: url(#arrow-amber); }
+        </style>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#3d556d"/>
+        </marker>
+        <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#3f8f86"/>
+        </marker>
+        <marker id="arrow-llm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b5f92"/>
+        </marker>
+        <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#8a6b3f"/>
+        </marker>
+    </defs>
+
+    <rect class="bg" width="1240" height="680"/>
+    <text class="title" x="40" y="42">AgentProbe architecture</text>
+    <text class="subtitle" x="40" y="64">Durable agent runtime + sandbox verification + regression gate</text>
+
+    <!-- Browser -->
+    <rect class="box" x="40" y="100" width="240" height="150" rx="14"/>
+    <text class="h" x="60" y="130">Browser console</text>
+    <text class="t" x="60" y="152">Thymeleaf pages</text>
+    <text class="t" x="60" y="172">Run trace · evaluation table</text>
+    <text class="m" x="60" y="214">EventSource / SSE</text>
+    <text class="m" x="60" y="232">status · step · notice · done</text>
+
+    <!-- Spring Boot -->
+    <rect class="panel" x="340" y="80" width="560" height="440" rx="20"/>
+    <text class="m" x="360" y="108">SPRING BOOT 3.5 · JAVA 21 · MYSQL 8.4 · REDIS</text>
+
+    <rect class="box" x="360" y="130" width="240" height="64" rx="11"/>
+    <text class="h" x="378" y="156">Web / API layer</text>
+    <text class="t" x="378" y="175">REST, pages, SSE emitters</text>
+
+    <rect class="box-accent" x="620" y="130" width="260" height="64" rx="11"/>
+    <text class="h" x="638" y="156">AgentRuntime</text>
+    <text class="t" x="638" y="175">PLAN · ACT · REFLECT · FINAL</text>
+
+    <rect class="box" x="360" y="224" width="240" height="120" rx="11"/>
+    <text class="h" x="378" y="250">EvalService</text>
+    <text class="t" x="378" y="269">20 cases · 2 workers</text>
+    <text class="t" x="378" y="287">baseline compare · gate</text>
+    <text class="m" x="378" y="312">judge: GLM-4-Plus</text>
+    <text class="m" x="378" y="329">score + checks persisted</text>
+
+    <rect class="box" x="620" y="224" width="260" height="60" rx="11"/>
+    <text class="h" x="638" y="249">CheckpointService</text>
+    <text class="t" x="638" y="268">run + step in one transaction</text>
+
+    <rect class="box" x="620" y="314" width="260" height="60" rx="11"/>
+    <text class="h" x="638" y="339">ToolExecutionService</text>
+    <text class="t" x="638" y="358">SHA-256 idempotency key · timeout</text>
+
+    <rect class="box" x="620" y="404" width="260" height="80" rx="11"/>
+    <text class="h" x="638" y="429">SqlGuard · DdlGuard</text>
+    <text class="t" x="638" y="448">Druid AST · SELECT-only allowlist</text>
+    <text class="t" x="638" y="466">index DDL whitelist</text>
+
+    <!-- Data / LLM -->
+    <rect class="box-store" x="960" y="80" width="240" height="96" rx="12"/>
+    <text class="h" x="978" y="106">MySQL · agent_probe</text>
+    <text class="t" x="978" y="126">agent_run · agent_step</text>
+    <text class="t" x="978" y="144">tool_call · eval results</text>
+    <text class="m" x="978" y="164">Flyway · Hibernate validate</text>
+
+    <rect class="box-store" x="960" y="190" width="240" height="72" rx="12"/>
+    <text class="h" x="978" y="216">Redis</text>
+    <text class="t" x="978" y="235">lease · cancel · chaos</text>
+    <text class="m" x="978" y="253">SET NX PX + Lua renew</text>
+
+    <rect class="box-store" x="960" y="292" width="240" height="72" rx="12"/>
+    <text class="h" x="978" y="318">MySQL · shop</text>
+    <text class="t" x="978" y="337">read-only user agent_ro</text>
+    <text class="m" x="978" y="355">1.27M demo rows · no DDL</text>
+
+    <rect class="box-store" x="960" y="386" width="240" height="72" rx="12"/>
+    <text class="h" x="978" y="412">Sandbox databases</text>
+    <text class="t" x="978" y="431">agent_sandbox_* · disposable</text>
+    <text class="m" x="978" y="449">DDL + EXPLAIN ANALYZE</text>
+
+    <rect class="box-llm" x="960" y="500" width="240" height="96" rx="12"/>
+    <text class="h" x="978" y="526">Zhipu OpenAI-compatible API</text>
+    <text class="t" x="978" y="546">GLM-4.6 · tool calling</text>
+    <text class="t" x="978" y="564">GLM-4-Plus · judge</text>
+    <text class="m" x="978" y="584">reasoning_content · usage</text>
+
+    <!-- Edges -->
+    <path class="edge" d="M 280 162 L 354 162"/>
+    <text class="label" x="288" y="152">HTTP / SSE</text>
+
+    <path class="edge" d="M 600 162 L 614 162"/>
+    <text class="label" x="522" y="150">create / resume</text>
+
+    <path class="edge-accent" d="M 750 194 L 750 218"/>
+    <text class="label" x="758" y="212">checkpoint</text>
+
+    <path class="edge" d="M 880 254 L 954 156"/>
+
+    <path class="edge-amber" d="M 880 170 L 954 220"/>
+    <text class="label" x="900" y="208">lease</text>
+
+    <path class="edge" d="M 750 374 L 750 398"/>
+    <text class="label" x="758" y="392">validate</text>
+
+    <path class="edge" d="M 880 430 L 954 344"/>
+
+    <path class="edge" d="M 880 452 L 954 424"/>
+
+    <path class="edge" d="M 480 224 L 480 198"/>
+    <text class="label" x="488" y="216">run per case</text>
+
+    <path class="edge-dash" d="M 750 130 L 750 62 L 930 62 L 930 548 L 954 548"/>
+    <text class="label" x="792" y="54">chat + judge</text>
+
+    <text class="subtitle" x="40" y="622">Every transition is durable; tool calls are replay-safe; DDL never touches the production schema.</text>
+    <text class="m" x="40" y="644">Docs: ARCHITECTURE.md · SECURITY.md · EVALUATION.md</text>
+</svg>

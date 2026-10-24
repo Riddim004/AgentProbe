@@ -1,0 +1,245 @@
+version: v1
+cases:
+  - id: orders-user-id
+    name: 订单按用户查询缺少索引
+    sql: SELECT * FROM orders WHERE user_id = 12345
+    observedLatencyMs: 123
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [user_id]
+    minSpeedup: 5
+    weight: 1
+    notes: 最常见的单列等值查询
+
+  - id: orders-user-created
+    name: 用户订单按时间排序
+    sql: SELECT * FROM orders WHERE user_id = 12345 ORDER BY created_at DESC LIMIT 20
+    observedLatencyMs: 150
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [user_id, created_at]
+    minSpeedup: 5
+    weight: 1
+    notes: 复合索引顺序必须是 user_id 在前
+
+  - id: orders-rare-status
+    name: 稀有状态订单查询
+    sql: SELECT * FROM orders WHERE status = 4
+    observedLatencyMs: 120
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [status]
+    minSpeedup: 2
+    weight: 1
+    notes: 低选择度状态列，索引仍可减少扫描
+
+  - id: orders-status-created
+    name: 状态加时间范围
+    sql: SELECT * FROM orders WHERE status = 4 AND created_at >= '2026-01-01'
+    observedLatencyMs: 140
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [status, created_at]
+    minSpeedup: 2
+    weight: 1
+    notes: 等值列在前的复合索引
+
+  - id: orders-date-function
+    name: 日期函数导致索引失效
+    sql: SELECT * FROM orders WHERE DATE(created_at) = '2026-05-01'
+    observedLatencyMs: 180
+    expectedFixType: BOTH
+    expectedIndexes:
+      - table: orders
+        columns: [created_at]
+    minSpeedup: 5
+    weight: 1
+    notes: 需要改写为范围查询并建立 created_at 索引
+
+  - id: orders-deep-pagination
+    name: 深分页
+    sql: SELECT * FROM orders ORDER BY id LIMIT 200000, 20
+    observedLatencyMs: 260
+    expectedFixType: REWRITE
+    expectedIndexes: []
+    minSpeedup: 5
+    weight: 1
+    notes: 改写为基于主键游标的 WHERE id > ? 查询
+
+  - id: orders-or
+    name: OR 条件需要索引合并
+    sql: SELECT * FROM orders WHERE user_id = 12345 OR product_id = 678
+    observedLatencyMs: 150
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [user_id]
+      - table: orders
+        columns: [product_id]
+    minSpeedup: 2
+    weight: 1
+    notes: 两个单列索引，或改写为 UNION ALL
+
+  - id: users-city-status
+    name: 城市加状态复合查询
+    sql: SELECT * FROM users WHERE city = 'Beijing' AND status = 0
+    observedLatencyMs: 100
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: users
+        columns: [city, status]
+    minSpeedup: 2
+    weight: 1
+    notes: 城市等值列在前
+
+  - id: products-category-price
+    name: 分类商品按价格排序
+    sql: SELECT * FROM products WHERE category_id = 7 ORDER BY price DESC LIMIT 20
+    observedLatencyMs: 90
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: products
+        columns: [category_id, price]
+    minSpeedup: 3
+    weight: 1
+    notes: 复合索引同时满足过滤和排序
+
+  - id: payments-order-id
+    name: 支付按订单查询
+    sql: SELECT * FROM payments WHERE order_id = 12345
+    observedLatencyMs: 110
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: payments
+        columns: [order_id]
+    minSpeedup: 3
+    weight: 1
+    notes: 典型外键查询缺少索引
+
+  - id: order-items-order-id
+    name: 订单明细按订单查询
+    sql: SELECT * FROM order_items WHERE order_id = 12345
+    observedLatencyMs: 130
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: order_items
+        columns: [order_id]
+    minSpeedup: 3
+    weight: 1
+    notes: 600k 行明细表
+
+  - id: order-items-product-qty
+    name: 商品明细按数量过滤
+    sql: SELECT * FROM order_items WHERE product_id = 678 AND quantity > 3
+    observedLatencyMs: 160
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: order_items
+        columns: [product_id, quantity]
+    minSpeedup: 2
+    weight: 1
+    notes: 等值列在前，范围列在后
+
+  - id: orders-join-users
+    name: 订单关联用户按城市过滤
+    sql: SELECT o.* FROM orders o JOIN users u ON o.user_id = u.id WHERE u.city = 'Shanghai'
+    observedLatencyMs: 220
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [user_id]
+      - table: users
+        columns: [city]
+    minSpeedup: 2
+    weight: 1
+    notes: join 两侧都需要索引
+
+  - id: orders-subquery-users
+    name: 子查询按城市筛选用户
+    sql: SELECT * FROM orders WHERE user_id IN (SELECT id FROM users WHERE city = 'Shenzhen' AND status = 1)
+    observedLatencyMs: 210
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [user_id]
+      - table: users
+        columns: [city, status]
+    minSpeedup: 2
+    weight: 1
+    notes: 子查询与外表都需要索引
+
+  - id: orders-amount-status
+    name: 状态加金额范围
+    sql: SELECT * FROM orders WHERE amount BETWEEN 100 AND 200 AND status = 3
+    observedLatencyMs: 180
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [status, amount]
+    minSpeedup: 1.5
+    weight: 1
+    notes: 状态选择度较低，收益有限
+
+  - id: orders-created-range
+    name: 时间范围查询
+    sql: SELECT * FROM orders WHERE created_at BETWEEN '2026-01-01' AND '2026-02-01'
+    observedLatencyMs: 160
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [created_at]
+    minSpeedup: 3
+    weight: 1
+    notes: 时间范围扫描
+
+  - id: orders-year-function
+    name: YEAR 函数导致索引失效
+    sql: SELECT * FROM orders WHERE YEAR(created_at) = 2026
+    observedLatencyMs: 190
+    expectedFixType: BOTH
+    expectedIndexes:
+      - table: orders
+        columns: [created_at]
+    minSpeedup: 5
+    weight: 1
+    notes: 改写为范围查询并建立 created_at 索引
+
+  - id: orders-status-covering
+    name: 状态覆盖索引
+    sql: SELECT status FROM orders WHERE status = 3
+    observedLatencyMs: 120
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: orders
+        columns: [status]
+    minSpeedup: 1.5
+    weight: 1
+    notes: 只查 status，覆盖索引可避免回表
+
+  - id: users-status
+    name: 用户状态过滤
+    sql: SELECT id FROM users WHERE status = 0
+    observedLatencyMs: 90
+    expectedFixType: INDEX
+    expectedIndexes:
+      - table: users
+        columns: [status]
+    minSpeedup: 2
+    weight: 1
+    notes: 低选择度状态列
+
+  - id: orders-amount-expression
+    name: 金额表达式导致索引失效
+    sql: SELECT * FROM orders WHERE amount * 2 > 1500
+    observedLatencyMs: 170
+    expectedFixType: BOTH
+    expectedIndexes:
+      - table: orders
+        columns: [amount]
+    minSpeedup: 1.5
+    weight: 1
+    notes: 改写为 amount > 750 并建立 amount 索引

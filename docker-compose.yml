@@ -1,0 +1,56 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root_pw
+      MYSQL_DATABASE: agent_probe
+      MYSQL_USER: agent_app
+      MYSQL_PASSWORD: agent_app_pw
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./scripts/bootstrap.sql:/docker-entrypoint-initdb.d/01-agentprobe.sql:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -proot_pw --silent" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DB: agent_probe
+      MYSQL_USER: agent_app
+      MYSQL_PASSWORD: agent_app_pw
+      SHOP_DB: shop
+      SHOP_RO_USER: agent_ro
+      SHOP_RO_PASSWORD: agent_ro_pw
+      SANDBOX_USER: agent_sandbox
+      SANDBOX_PASSWORD: agent_sandbox_pw
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      ZHIPU_API_KEY: ${ZHIPU_API_KEY}
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  mysql-data:

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Evaluations')}"></head>
+<body>
+<header th:replace="~{fragments :: header('evals')}"></header>
+
+<main class="shell">
+    <div class="breadcrumb">
+        <a th:href="@{/}">Overview</a>
+        <span>/</span>
+        <span>Evaluations</span>
+    </div>
+
+    <section class="page-title">
+        <div>
+            <p class="eyebrow">Regression gate</p>
+            <h1>Evaluations</h1>
+            <p class="lede">Run the same slow-query dataset across prompts and models. A drop in pass rate is a release blocker, not a footnote.</p>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Run evaluation</h2>
+            <span class="hint">20 cases · sandbox measured</span>
+        </div>
+        <form id="new-eval-form" class="eval-form">
+            <div class="form-row">
+                <label class="field">
+                    <span>Dataset</span>
+                    <select id="eval-dataset"><option value="v1">v1 · 20 slow queries</option></select>
+                </label>
+                <label class="field">
+                    <span>Prompt</span>
+                    <select id="eval-prompt">
+                        <option value="v2">v2 · evidence-first</option>
+                        <option value="v1">v1 · baseline</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Model</span>
+                    <input id="eval-model" value="glm-4.6">
+                </label>
+                <label class="field">
+                    <span>Limit (optional)</span>
+                    <input id="eval-limit" type="number" min="1" max="50" placeholder="all">
+                </label>
+                <label class="field">
+                    <span>Baseline (optional)</span>
+                    <select id="eval-baseline">
+                        <option value="">none</option>
+                        <option th:each="e : ${baselines}" th:value="${e.id}"
+                                th:text="|${#strings.substring(e.id,0,8)} · ${e.promptVersion} · ${#numbers.formatPercent(e.passRate,1,1)}|">
+                        </option>
+                    </select>
+                </label>
+            </div>
+            <div class="form-actions">
+                <button class="btn primary" type="submit">Start evaluation</button>
+                <span class="hint">The run continues in the background; open its page for live progress.</span>
+            </div>
+            <p id="eval-form-error" class="form-error" hidden></p>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>History</h2>
+            <span class="hint" th:text="|${#lists.size(evals)} evaluations|">0 evaluations</span>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr><th>Eval</th><th>Status</th><th>Prompt</th><th>Model</th><th>Passed</th><th>Pass rate</th><th>Avg speedup</th><th>When</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="e : ${evals}">
+                    <td><a class="mono" th:href="@{/evals/{id}(id=${e.id})}"
+                           th:text="${#strings.substring(e.id, 0, 8)}">eval</a></td>
+                    <td><span class="badge" th:classappend="|status-${#strings.toLowerCase(e.status)}|"
+                              th:text="${e.status}">STATUS</span></td>
+                    <td class="mono" th:text="${e.promptVersion}">v2</td>
+                    <td class="mono" th:text="${e.model}">model</td>
+                    <td th:text="|${e.casesPassed}/${e.casesTotal}|">0/20</td>
+                    <td>
+                        <div class="progress"><span th:style="|width: ${e.passRate * 100}%|"></span></div>
+                        <span class="mono small" th:text="${#numbers.formatPercent(e.passRate, 1, 1)}">0%</span>
+                    </td>
+                    <td class="mono small"
+                        th:text="${e.avgSpeedup > 0 ? #numbers.formatDecimal(e.avgSpeedup, 1, 1) + 'x' : '—'}">—</td>
+                    <td class="muted" th:text="${e.createdAt}">time</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(evals)}">
+                    <td colspan="8" class="empty">No evaluations yet. Start one above.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+<div id="toast" class="toast" hidden></div>
+<script th:src="@{/app.js}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => window.AgentProbe.initEvalsPage());</script>
+</body>
+</html>

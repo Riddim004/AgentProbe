@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Run')}"></head>
+<body>
+<header th:replace="~{fragments :: header('dashboard')}"></header>
+
+<main class="shell">
+    <div class="breadcrumb">
+        <a th:href="@{/}">Overview</a>
+        <span>/</span>
+        <span class="mono" th:text="${run.id}">run-id</span>
+    </div>
+
+    <section class="run-header">
+        <div>
+            <p class="eyebrow">Agent run</p>
+            <h1 th:text="${run.agentName}">mysql-diagnosis</h1>
+            <p class="muted mono small" th:text="${run.id}">run-id</p>
+        </div>
+        <div class="run-actions">
+            <span id="run-status" class="badge" th:classappend="|status-${#strings.toLowerCase(run.status)}|"
+                  th:text="${run.status}">STATUS</span>
+            <span id="run-state" class="badge" th:classappend="|state-${#strings.toLowerCase(run.state)}|"
+                  th:text="${run.state}">STATE</span>
+            <button id="resume-btn" class="btn" type="button"
+                    th:if="${run.status == 'RUNNING' or run.status == 'QUEUED'}"
+                    th:attr="data-run-id=${run.id}">Resume</button>
+            <button id="cancel-btn" class="btn" type="button"
+                    th:if="${run.status == 'RUNNING' or run.status == 'QUEUED'}"
+                    th:attr="data-run-id=${run.id}">Cancel</button>
+            <button id="crash-btn" class="btn danger" type="button"
+                    th:if="${run.status == 'RUNNING'}"
+                    th:attr="data-run-id=${run.id}">Simulate crash</button>
+        </div>
+    </section>
+
+    <div id="notice" class="notice" hidden></div>
+
+    <section class="stats-grid compact">
+        <div class="stat-card">
+            <span class="stat-label">Model</span>
+            <strong class="mono small" th:text="${run.model}">glm-4.6</strong>
+            <span class="stat-foot" th:text="|prompt ${run.promptVersion}|">prompt v2</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Steps</span>
+            <strong id="stat-steps" th:text="${run.stepNo}">0</strong>
+            <span class="stat-foot">checkpointed</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Tokens</span>
+            <strong id="stat-tokens" th:text="|${run.totalPromptTokens + run.totalCompletionTokens}|">0</strong>
+            <span id="stat-tokens-foot" class="stat-foot" th:text="|${run.totalPromptTokens} in / ${run.totalCompletionTokens} out|">0 / 0</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Estimated cost</span>
+            <strong id="stat-cost" th:text="${run.estimatedCost}">0</strong>
+            <span class="stat-foot">configurable pricing</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Duration</span>
+            <strong id="stat-duration" th:text="|${#numbers.formatDecimal(run.durationMs / 1000.0, 1, 1)}s|">0s</strong>
+            <span class="stat-foot" th:text="${run.createdAt}">time</span>
+        </div>
+    </section>
+
+    <section class="two-col run-layout">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Trace</h2>
+                <span class="hint" th:text="|${run.promptVersion} · ${run.model}|">v2</span>
+            </div>
+            <div id="timeline" class="timeline">
+                <article class="step-card" th:each="step : ${run.steps}"
+                         th:attr="data-step-no=${step.stepNo}">
+                    <div class="step-rail">
+                        <span class="step-no" th:text="${step.stepNo}">1</span>
+                        <span class="step-line"></span>
+                    </div>
+                    <div class="step-body">
+                        <div class="step-head">
+                            <span class="badge" th:classappend="|state-${#strings.toLowerCase(step.state)}|"
+                                  th:text="${step.state}">PLAN</span>
+                            <span class="muted mono small" th:text="${step.model}">model</span>
+                            <span class="muted small" th:text="|${step.promptTokens} / ${step.completionTokens} tokens|">0 tokens</span>
+                            <span class="muted small" th:text="|${step.latencyMs} ms|">0 ms</span>
+                        </div>
+                        <div th:if="${step.reasoning != null and !step.reasoning.isEmpty()}" class="reasoning">
+                            <details>
+                                <summary>Reasoning</summary>
+                                <pre th:text="${step.reasoning}"></pre>
+                            </details>
+                        </div>
+                        <pre th:if="${step.content != null and !step.content.isEmpty()}" class="content"
+                             th:text="${step.content}"></pre>
+                        <details th:if="${step.toolCalls != null}" class="tool-block">
+                            <summary>Tool calls</summary>
+                            <pre th:text="${step.toolCalls.toPrettyString()}"></pre>
+                        </details>
+                        <details th:if="${step.observation != null}" class="tool-block">
+                            <summary>Observation</summary>
+                            <pre th:text="${step.observation.toPrettyString()}"></pre>
+                        </details>
+                    </div>
+                </article>
+                <p th:if="${#lists.isEmpty(run.steps)}" class="empty" id="empty-trace">Waiting for the first step…</p>
+            </div>
+        </div>
+
+        <aside class="panel side-panel">
+            <div class="panel-head">
+                <h2>Final answer</h2>
+            </div>
+            <div id="final-answer-slot">
+                <div th:if="${run.result != null}" class="final-answer">
+                    <pre th:text="${run.result.toPrettyString()}"></pre>
+                </div>
+                <p th:if="${run.result == null}" class="muted">
+                    The final answer appears here when the run completes.
+                </p>
+            </div>
+            <div id="run-error" class="error-box" th:hidden="${run.error == null}" th:text="${run.error}"></div>
+
+            <div class="panel-head section-gap">
+                <h2>Tool calls</h2>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table compact">
+                    <thead>
+                    <tr><th>Step</th><th>Tool</th><th>Status</th><th>Time</th><th>Result</th></tr>
+                    </thead>
+                    <tbody id="tool-calls-body">
+                    <tr th:each="tool : ${run.toolCalls}"
+                        th:with="speedup=${tool.result != null and tool.result.has('data') and tool.result.get('data').has('speedup') ? tool.result.get('data').get('speedup').asText() : null}">
+                        <td th:text="${tool.stepNo}">2</td>
+                        <td class="mono small" th:text="${tool.toolName}">tool</td>
+                        <td><span class="badge" th:classappend="|status-${#strings.toLowerCase(tool.status)}|"
+                                  th:text="${tool.status}">OK</span></td>
+                        <td class="muted" th:text="|${tool.durationMs} ms|">0 ms</td>
+                        <td class="mono small" th:text="${speedup != null ? speedup + 'x' : '—'}">—</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(run.toolCalls)}">
+                        <td colspan="5" class="empty">No tool calls yet.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </aside>
+    </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+<div id="toast" class="toast" hidden></div>
+<script th:src="@{/app.js}"></script>
+<script th:inline="javascript">
+    window.__RUN_ID__ = /*[[${run.id}]]*/ '';
+    window.__RUN_STATUS__ = /*[[${run.status}]]*/ '';
+</script>
+<script>document.addEventListener('DOMContentLoaded', () => window.AgentProbe.initRunPage());</script>
+</body>
+</html>

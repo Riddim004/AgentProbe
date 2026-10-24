@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="|${title} · AgentProbe|">AgentProbe</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <link rel="stylesheet" th:href="@{/app.css}">
+</head>
+<body>
+<header th:fragment="header(active)" class="site-header">
+    <div class="shell header-inner">
+        <a class="brand" th:href="@{/}">
+            <span class="brand-mark">AP</span>
+            <span class="brand-text">AgentProbe</span>
+        </a>
+        <nav class="nav">
+            <a th:href="@{/}" th:classappend="${active == 'dashboard'} ? 'active'">Overview</a>
+            <a th:href="@{/evals}" th:classappend="${active == 'evals'} ? 'active'">Evaluations</a>
+            <a th:href="@{/swagger-ui.html}" target="_blank" rel="noreferrer">API</a>
+            <a th:href="@{/actuator/health}" target="_blank" rel="noreferrer">Health</a>
+        </nav>
+        <div class="header-meta">
+            <span class="live-dot"></span>
+            <span class="mono">local demo</span>
+        </div>
+    </div>
+</header>
+<footer th:fragment="footer" class="site-footer">
+    <div class="shell footer-inner">
+        <span>AgentProbe · durable agent runtime + evaluation harness</span>
+        <span class="mono muted">Java 21 · Spring Boot 3 · MySQL 8.4 · Redis</span>
+    </div>
+</footer>
+</body>
+</html>

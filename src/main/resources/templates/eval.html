@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Eval')}"></head>
+<body>
+<header th:replace="~{fragments :: header('evals')}"></header>
+
+<main class="shell" th:with="
+        passRate=${eval.metrics != null ? eval.metrics.path('passRate').asDouble(0) : 0},
+        avgSpeedup=${eval.metrics != null ? eval.metrics.path('avgSpeedup').asDouble(0) : 0},
+        avgJudge=${eval.metrics != null ? eval.metrics.path('avgJudgeScore').asDouble(0) : 0},
+        avgSteps=${eval.metrics != null ? eval.metrics.path('avgSteps').asDouble(0) : 0},
+        totalCost=${eval.metrics != null ? eval.metrics.path('totalEstimatedCost').asText() : '0'},
+        safetyBlocks=${eval.metrics != null ? eval.metrics.path('safetyBlocks').asInt(0) : 0},
+        goldenMatch=${eval.metrics != null ? eval.metrics.path('goldenMatchRate').asDouble(0) : 0}">
+    <div class="breadcrumb">
+        <a th:href="@{/}">Overview</a>
+        <span>/</span>
+        <a th:href="@{/evals}">Evaluations</a>
+        <span>/</span>
+        <span class="mono" th:text="${eval.id}">eval-id</span>
+    </div>
+
+    <section class="run-header">
+        <div>
+            <p class="eyebrow">Evaluation run</p>
+            <h1 th:text="|${eval.promptVersion} · ${eval.model}|">v2 · glm-4.6</h1>
+            <p class="muted mono small" th:text="${eval.id}">eval-id</p>
+        </div>
+        <div class="run-actions">
+            <span id="eval-status" class="badge" th:classappend="|status-${#strings.toLowerCase(eval.status)}|"
+                  th:text="${eval.status}">STATUS</span>
+            <span class="badge" th:text="|${eval.casesPassed}/${eval.casesTotal} cases|">0/20</span>
+        </div>
+    </section>
+
+    <div th:if="${eval.status == 'RUNNING'}" class="notice" id="running-notice">
+        Evaluation is running. This page refreshes automatically as cases complete.
+        <div class="progress large"><span th:style="|width: ${eval.casesTotal == 0 ? 0 : eval.casesPassed * 100.0 / eval.casesTotal}%|"></span></div>
+    </div>
+
+    <section class="stats-grid compact six">
+        <div class="stat-card">
+            <span class="stat-label">Pass rate</span>
+            <strong id="pass-rate-value" th:text="${#numbers.formatPercent(passRate, 1, 1)}">0%</strong>
+            <span id="pass-rate-foot" class="stat-foot" th:text="|${eval.casesPassed} of ${eval.casesTotal} cases|">0 of 20</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Avg measured speedup</span>
+            <strong th:text="|${#numbers.formatDecimal(avgSpeedup, 1, 1)}x|">0x</strong>
+            <span class="stat-foot">sandbox EXPLAIN ANALYZE</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Avg judge score</span>
+            <strong th:text="${#numbers.formatDecimal(avgJudge, 1, 1)}">0</strong>
+            <span class="stat-foot">1–5, rubric-based</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Avg steps</span>
+            <strong th:text="${#numbers.formatDecimal(avgSteps, 1, 1)}">0</strong>
+            <span class="stat-foot">checkpointed transitions</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Golden match</span>
+            <strong th:text="${#numbers.formatPercent(goldenMatch, 0, 1)}">0%</strong>
+            <span class="stat-foot">expected index columns</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Estimated cost</span>
+            <strong class="mono" th:text="${totalCost}">0</strong>
+            <span class="stat-foot" th:text="|${safetyBlocks} blocked unsafe attempts|">0 blocked</span>
+        </div>
+    </section>
+
+    <section class="two-col">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Compare</h2>
+                <span class="hint">regression threshold 5%</span>
+            </div>
+            <div class="compare-controls">
+                <label class="field">
+                    <span>Baseline evaluation</span>
+                    <select id="baseline-select">
+                        <option value="">none</option>
+                        <option th:each="e : ${baselines}" th:value="${e.id}"
+                                th:selected="${eval.baselineId != null and e.id == eval.baselineId}"
+                                th:text="|${#strings.substring(e.id,0,8)} · ${e.promptVersion} · ${#numbers.formatPercent(e.passRate,1,1)}|">
+                        </option>
+                    </select>
+                </label>
+                <button id="compare-btn" class="btn" type="button"
+                        th:attr="data-eval-id=${eval.id}">Compare</button>
+                <button id="gate-btn" class="btn primary" type="button"
+                        th:attr="data-eval-id=${eval.id}">Run regression gate</button>
+            </div>
+            <div id="compare-result" class="compare-result" hidden></div>
+            <div id="gate-result" class="compare-result" hidden></div>
+        </div>
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Run details</h2>
+            </div>
+            <dl class="kv">
+                <dt>Dataset</dt><dd class="mono" th:text="${eval.datasetVersion}">v1</dd>
+                <dt>Prompt</dt><dd class="mono" th:text="${eval.promptVersion}">v2</dd>
+                <dt>Model</dt><dd class="mono" th:text="${eval.model}">glm-4.6</dd>
+                <dt>Started</dt><dd th:text="${eval.startedAt}">time</dd>
+                <dt>Finished</dt><dd th:text="${eval.finishedAt}">time</dd>
+                <dt>Baseline</dt>
+                <dd class="mono" th:text="${eval.baselineId != null ? eval.baselineId : 'none'}">none</dd>
+            </dl>
+            <div th:if="${eval.metrics != null and eval.metrics.has('regression')}" class="error-box"
+                 th:text="${eval.metrics.get('regression').asBoolean() ? 'Regression detected against the configured baseline.' : 'No regression against the configured baseline.'}">
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Cases</h2>
+            <span class="hint" th:text="|${#lists.size(eval.results)} results|">0 results</span>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Case</th><th>Result</th><th>Score</th><th>Speedup</th><th>Judge</th>
+                    <th>Steps</th><th>Latency</th><th>Cost</th><th>Why</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="result : ${eval.results}" th:classappend="${result.passed} ? 'row-pass' : 'row-fail'">
+                    <td>
+                        <a th:if="${result.runId != null}" class="mono"
+                           th:href="@{/runs/{id}(id=${result.runId})}" th:text="${result.caseId}">case</a>
+                        <span th:if="${result.runId == null}" class="mono" th:text="${result.caseId}">case</span>
+                    </td>
+                    <td>
+                        <span class="badge" th:classappend="${result.passed} ? 'status-succeeded' : 'status-failed'"
+                              th:text="${result.passed} ? 'PASS' : 'FAIL'">PASS</span>
+                    </td>
+                    <td class="mono" th:text="${#numbers.formatDecimal(result.score, 1, 2)}">0</td>
+                    <td class="mono" th:text="${result.speedup != null ? #numbers.formatDecimal(result.speedup, 0, 1) + 'x' : '—'}">—</td>
+                    <td class="mono" th:text="${result.judgeScore != null ? #numbers.formatDecimal(result.judgeScore, 0, 1) : '—'}">—</td>
+                    <td class="mono" th:text="${result.checks != null ? result.checks.path('steps').asInt(0) : '—'}">—</td>
+                    <td class="muted" th:text="${result.latencyMs != null ? #numbers.formatDecimal(result.latencyMs / 1000.0, 1, 1) + 's' : '—'}">—</td>
+                    <td class="mono small" th:text="${result.estimatedCost}">0</td>
+                    <td class="muted small" th:text="${result.failureReason != null ? result.failureReason : '—'}">—</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(eval.results)}">
+                    <td colspan="9" class="empty">Cases will appear here as they complete.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+<div id="toast" class="toast" hidden></div>
+<script th:src="@{/app.js}"></script>
+<script th:inline="javascript">
+    window.__EVAL_ID__ = /*[[${eval.id}]]*/ '';
+    window.__EVAL_STATUS__ = /*[[${eval.status}]]*/ '';
+</script>
+<script>document.addEventListener('DOMContentLoaded', () => window.AgentProbe.initEvalPage());</script>
+</body>
+</html>

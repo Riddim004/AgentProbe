@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Overview')}"></head>
+<body>
+<header th:replace="~{fragments :: header('dashboard')}"></header>
+
+<main class="shell">
+    <section class="hero">
+        <div class="hero-copy">
+            <p class="eyebrow">Evidence-first agent runtime</p>
+            <h1>Diagnose slow queries.<br><span class="accent">Prove the fix.</span></h1>
+            <p class="lede">
+                A durable Java agent that inspects MySQL, validates candidate indexes in a
+                disposable sandbox, and refuses to recommend a speedup it did not measure.
+            </p>
+            <div class="hero-tags">
+                <span>state machine</span>
+                <span>checkpoint / resume</span>
+                <span>sandbox verification</span>
+                <span>eval regression gate</span>
+            </div>
+        </div>
+        <div class="hero-card">
+            <div class="hero-card-title">Runtime loop</div>
+            <div class="loop">
+                <span>PLAN</span><i></i><span>ACT</span><i></i><span>OBSERVE</span><i></i><span>REFLECT</span><i></i><span>FINAL</span>
+            </div>
+            <div class="hero-card-note">
+                Every transition is checkpointed to MySQL. Kill the process mid-run and the
+                recovery scheduler resumes from the last completed step.
+            </div>
+            <div class="hero-card-foot">
+                <span class="mono">kill -9</span>
+                <span class="arrow">→</span>
+                <span class="mono">resume</span>
+                <span class="arrow">→</span>
+                <span class="mono">no duplicate tool effects</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-label">Total runs</span>
+            <strong th:text="${stats.total}">0</strong>
+            <span class="stat-foot">all time</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Success rate</span>
+            <strong th:with="rate=${stats.total == 0 ? 0 : stats.succeeded * 100.0 / stats.total}"
+                    th:text="|${#numbers.formatDecimal(rate, 1, 1)}%|">0%</strong>
+            <span class="stat-foot" th:text="|${stats.succeeded} succeeded|">0 succeeded</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">In flight</span>
+            <strong th:text="${stats.running}">0</strong>
+            <span class="stat-foot" th:text="|${stats.queued} queued · ${stats.failed} failed|">0 queued</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Avg cost / run</span>
+            <strong th:text="${#numbers.formatDecimal(stats.averageCost, 1, 4)}">0</strong>
+            <span class="stat-foot">estimated, configurable pricing</span>
+        </div>
+    </section>
+
+    <section class="two-col">
+        <div class="panel">
+            <div class="panel-head">
+                <h2>New diagnosis</h2>
+                <span class="hint">runs the real agent</span>
+            </div>
+            <form id="new-run-form" class="run-form">
+                <label class="field">
+                    <span>Sample query</span>
+                    <select id="sample-query">
+                        <option value="orders-user" data-latency="123">orders · missing index on user_id</option>
+                        <option value="orders-date" data-latency="180">orders · DATE() kills the index</option>
+                        <option value="orders-deep" data-latency="260">orders · deep pagination</option>
+                        <option value="orders-or" data-latency="150">orders · OR across two columns</option>
+                        <option value="custom" data-latency="120">custom SQL…</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>SQL</span>
+                    <textarea id="sql-input" rows="6" spellcheck="false">SELECT * FROM orders WHERE user_id = 12345</textarea>
+                </label>
+                <div class="form-row">
+                    <label class="field">
+                        <span>Observed latency (ms)</span>
+                        <input id="latency-input" type="number" min="0" value="123">
+                    </label>
+                    <label class="field">
+                        <span>Prompt</span>
+                        <select id="prompt-version">
+                            <option value="v2">v2 · evidence-first</option>
+                            <option value="v1">v1 · baseline</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>Model</span>
+                        <input id="model-input" value="glm-4.6">
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button class="btn primary" type="submit">Run diagnosis</button>
+                    <span class="hint">Read-only production connection · sandbox DDL</span>
+                </div>
+                <p id="run-form-error" class="form-error" hidden></p>
+            </form>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Recent runs</h2>
+                <span class="hint">latest 8</span>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                    <tr><th>Run</th><th>Status</th><th>Prompt</th><th>Steps</th><th>Cost</th><th>When</th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="run, runStat : ${runs}" th:if="${runStat.index < 8}">
+                        <td>
+                            <a class="mono" th:href="@{/runs/{id}(id=${run.id})}"
+                               th:text="${#strings.substring(run.id, 0, 8)}">run</a>
+                        </td>
+                        <td>
+                            <span class="badge" th:classappend="|status-${#strings.toLowerCase(run.status)}|"
+                                  th:text="${run.status}">STATUS</span>
+                        </td>
+                        <td class="mono" th:text="${run.promptVersion}">v2</td>
+                        <td th:text="${run.stepNo}">0</td>
+                        <td class="mono" th:text="${#numbers.formatDecimal(run.estimatedCost, 1, 6)}">0</td>
+                        <td class="muted" th:text="${run.createdAt}">time</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(runs)}">
+                        <td colspan="6" class="empty">No runs yet. Start one on the left.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <h2>Evaluations</h2>
+            <a class="hint" th:href="@{/evals}">all evaluations →</a>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr><th>Eval</th><th>Status</th><th>Prompt</th><th>Model</th><th>Passed</th><th>Pass rate</th><th>When</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="eval, evalStat : ${evals}" th:if="${evalStat.index < 6}">
+                    <td><a class="mono" th:href="@{/evals/{id}(id=${eval.id})}"
+                           th:text="${#strings.substring(eval.id, 0, 8)}">eval</a></td>
+                    <td><span class="badge" th:classappend="|status-${#strings.toLowerCase(eval.status)}|"
+                              th:text="${eval.status}">STATUS</span></td>
+                    <td class="mono" th:text="${eval.promptVersion}">v2</td>
+                    <td class="mono" th:text="${eval.model}">model</td>
+                    <td th:text="|${eval.casesPassed}/${eval.casesTotal}|">0/20</td>
+                    <td>
+                        <div class="progress">
+                            <span th:style="|width: ${eval.passRate * 100}%|"></span>
+                        </div>
+                        <span class="mono small" th:text="${#numbers.formatPercent(eval.passRate, 1, 1)}">0%</span>
+                    </td>
+                    <td class="muted" th:text="${eval.createdAt}">time</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(evals)}">
+                    <td colspan="7" class="empty">No evaluations yet.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+<div id="toast" class="toast" hidden></div>
+<script th:src="@{/app.js}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => window.AgentProbe.initDashboard());</script>
+</body>
+</html>

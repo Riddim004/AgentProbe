@@ -1,0 +1,10 @@
+.tools/
+.data/
+.logs/
+.tmp/
+target/
+.env
+.git/
+.idea/
+*.iml
+docs/

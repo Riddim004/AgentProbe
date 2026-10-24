@@ -1,0 +1,132 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: agent-probe
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3307}/${MYSQL_DB:agent_probe}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8&rewriteBatchedStatements=true
+    username: ${MYSQL_USER:agent_app}
+    password: ${MYSQL_PASSWORD:agent_app_pw}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+      pool-name: agent-probe-pool
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6380}
+      timeout: 2s
+  thymeleaf:
+    cache: false
+  mvc:
+    problemdetails:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+agentprobe:
+  demo:
+    enabled: true
+    users: 50000
+    products: 20000
+    orders: 300000
+    order-items: 600000
+    payments: 300000
+  llm:
+    base-url: ${ZHIPU_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
+    api-key: ${ZHIPU_API_KEY:}
+    model: ${ZHIPU_MODEL:glm-4.6}
+    judge-model: ${ZHIPU_JUDGE_MODEL:glm-4-plus}
+    connect-timeout: 10s
+    read-timeout: 120s
+    max-retries: 2
+  shop:
+    host: ${MYSQL_HOST:127.0.0.1}
+    port: ${MYSQL_PORT:3307}
+    database: ${SHOP_DB:shop}
+    username: ${SHOP_RO_USER:agent_ro}
+    password: ${SHOP_RO_PASSWORD:agent_ro_pw}
+    query-timeout-seconds: 5
+    max-rows: 100
+    allowed-tables:
+      - users
+      - products
+      - orders
+      - order_items
+      - payments
+  sandbox:
+    host: ${MYSQL_HOST:127.0.0.1}
+    port: ${MYSQL_PORT:3307}
+    username: ${SANDBOX_USER:agent_sandbox}
+    password: ${SANDBOX_PASSWORD:agent_sandbox_pw}
+    database-prefix: agent_sandbox_
+    max-concurrent: 2
+    copy-row-limit: 500000
+    query-timeout-seconds: 8
+    ddl-timeout-seconds: 30
+  runtime:
+    max-steps: 18
+    max-repairs: 2
+    max-tool-output-chars: 8000
+    lease-ttl: 240s
+    recovery-interval-ms: 5000
+    worker-core-size: 4
+    worker-max-size: 8
+    worker-queue-capacity: 100
+  eval:
+    concurrency: 2
+    max-cases: 50
+    regression-threshold: 0.05
+    judge-enabled: true
+  pricing:
+    models:
+      "[glm-4.6]":
+        input-per-1k: 0.005
+        output-per-1k: 0.02
+      "[glm-4-plus]":
+        input-per-1k: 0.005
+        output-per-1k: 0.005
+      "[glm-4-flash]":
+        input-per-1k: 0
+        output-per-1k: 0
+
+logging:
+  pattern:
+    level: "%5p [traceId:%X{traceId:-}]"
+  level:
+    com.agentprobe: INFO
+    org.hibernate.SQL: WARN
+    org.springframework.web: INFO
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
