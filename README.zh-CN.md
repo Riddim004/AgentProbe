@@ -1,10 +1,13 @@
 # AgentProbe
 
+[![CI](https://github.com/Riddim004/AgentProbe/actions/workflows/ci.yml/badge.svg)](https://github.com/Riddim004/AgentProbe/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **一个会先实测、再下结论的 MySQL 慢查询诊断 Agent。**
 
 AgentProbe 用显式状态机 `PLAN → ACT → REFLECT → FINAL` 驱动只读探查、索引验证和最终回答。候选索引会被建在一次性沙箱库里，实测前后延迟，并用 `EXPLAIN` / `EXPLAIN ANALYZE` 记录执行计划；完成策略会阻止"没有测量证据的推荐"进入最终答案。运行状态逐步 checkpoint 到 MySQL，进程崩溃后可以从最后一个已提交步骤恢复。
 
-[English README](README.md) · [架构](docs/ARCHITECTURE.md) · [评测](docs/EVALUATION.md) · [安全](docs/SECURITY.md) · [面试材料](docs/INTERVIEW.md)
+[English README](README.md) · [架构](docs/ARCHITECTURE.md) · [评测](docs/EVALUATION.md) · [安全](docs/SECURITY.md) · [设计 FAQ](docs/FAQ.md)
 
 ![控制台首页](docs/screenshots/dashboard.png)
 
@@ -190,4 +193,8 @@ OpenAPI 页面：`/swagger-ui.html`；健康检查：`/actuator/health`；指标
 - [评测](docs/EVALUATION.md)：数据集、指标、失败分析与效度威胁
 - [安全](docs/SECURITY.md)：威胁模型与防护测试
 - [验证记录](docs/VERIFICATION.md)：崩溃恢复、取消、SQL 防护与门禁证据
-- [面试材料](docs/INTERVIEW.md)：30 秒介绍、简历写法、常见追问
+- [设计 FAQ](docs/FAQ.md)：运行时不变量、架构取舍与评测常见问题
+
+## 许可证
+
+本项目基于 [MIT License](LICENSE) 开源。

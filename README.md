@@ -1,12 +1,13 @@
 # AgentProbe
 
 [![CI](https://github.com/Riddim004/AgentProbe/actions/workflows/ci.yml/badge.svg)](https://github.com/Riddim004/AgentProbe/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **A durable Java agent runtime that diagnoses MySQL slow queries — and refuses to recommend a fix it has not measured.**
 
 AgentProbe runs an explicit `PLAN → ACT → REFLECT → FINAL` loop over read-only schema tools. Candidate indexes are built in a disposable MySQL sandbox and timed before and after the change; `EXPLAIN`/`EXPLAIN ANALYZE` capture the plan. A completion policy blocks the final answer until the recommended fix has matching measured evidence. Every state transition is checkpointed, so a killed process resumes from the last committed step.
 
-[中文 README](README.zh-CN.md) · [Architecture](docs/ARCHITECTURE.md) · [Evaluation](docs/EVALUATION.md) · [Security](docs/SECURITY.md) · [Interview notes](docs/INTERVIEW.md)
+[中文 README](README.zh-CN.md) · [Architecture](docs/ARCHITECTURE.md) · [Evaluation](docs/EVALUATION.md) · [Security](docs/SECURITY.md) · [FAQ](docs/FAQ.md)
 
 ![AgentProbe dashboard](docs/screenshots/dashboard.png)
 
@@ -214,4 +215,8 @@ src/main/resources/
 - [Evaluation](docs/EVALUATION.md) — dataset, metrics, failures, threats to validity
 - [Security](docs/SECURITY.md) — threat model and guard tests
 - [Verification log](docs/VERIFICATION.md) — crash/resume, cancellation, guard and gate evidence
-- [Interview notes](docs/INTERVIEW.md) — Chinese walkthrough, resume bullets and likely questions
+- [Design FAQ](docs/FAQ.md) — runtime invariants, trade-offs, and evaluation Q&A
+
+## License
+
+MIT — see [LICENSE](LICENSE).
